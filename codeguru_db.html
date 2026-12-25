@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeGuru Database Architecture — PostgreSQL &amp; ER Explorer</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-subtle: #f8fafc;
+    --bg-muted: #f1f5f9;
+    --bg-elevated: #ffffff;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+    --accent-text: #3730a3;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+    --blue: #2563eb;
+    --blue-soft: #eff6ff;
+    --purple: #7c3aed;
+    --purple-soft: #f5f3ff;
+    --code-bg: #f8fafc;
+    --code-border: #e2e8f0;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sidebar-w: 272px;
+    --header-h: 56px;
+  }
+  [data-theme="dark"] {
+    --bg: #0b0f19;
+    --bg-subtle: #111827;
+    --bg-muted: #1e293b;
+    --bg-elevated: #131b2e;
+    --border: #1e293b;
+    --border-strong: #334155;
+    --text: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --accent: #818cf8;
+    --accent-soft: rgba(99, 102, 241, 0.16);
+    --accent-text: #c7d2fe;
+    --green: #34d399;
+    --green-soft: rgba(16, 185, 129, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --red: #f87171;
+    --red-soft: rgba(239, 68, 68, 0.14);
+    --blue: #60a5fa;
+    --blue-soft: rgba(59, 130, 246, 0.14);
+    --purple: #a78bfa;
+    --purple-soft: rgba(139, 92, 246, 0.14);
+    --code-bg: #0f172a;
+    --code-border: #1e293b;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--font-sans); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: var(--header-h);
+    background: var(--bg); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; z-index: 100; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 6px; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+  .brand-sub { color: var(--text-muted); font-weight: 400; font-size: 12px; border-left: 1px solid var(--border); padding-left: 10px; }
+  .search-wrap { flex: 1; max-width: 440px; position: relative; }
+  .search-input { width: 100%; height: 34px; padding: 0 50px 0 32px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text); font-size: 13px; outline: none; }
+  .search-input:focus { border-color: var(--accent); background: var(--bg); }
+  .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 13px; pointer-events: none; }
+  .search-kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); background: var(--bg-muted); border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; }
+  .search-results { position: absolute; top: 40px; left: 0; right: 0; max-height: 400px; overflow-y: auto; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow-md); display: none; z-index: 200; }
+  .search-results.open { display: block; }
+  .sr-item { padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+  .sr-item:last-child { border-bottom: none; }
+  .sr-item:hover { background: var(--bg-subtle); }
+  .sr-title { font-weight: 600; font-size: 12.5px; color: var(--text); }
+  .sr-meta { font-size: 11px; color: var(--text-muted); }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+  .btn { height: 32px; padding: 0 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text-secondary); font-size: 12.5px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .btn:hover { background: var(--bg-subtle); color: var(--text); border-color: var(--border-strong); }
+  .btn-accent { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; font-weight: 600; }
+  .shell { display: flex; padding-top: var(--header-h); min-height: 100vh; }
+  .sidebar { position: fixed; top: var(--header-h); left: 0; bottom: 0; width: var(--sidebar-w); background: var(--bg-subtle); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px 10px 40px; z-index: 50; }
+  .nav-group-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding: 14px 10px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 6px; border: none; background: transparent; color: var(--text-secondary); font-size: 13px; text-align: left; cursor: pointer; margin-bottom: 1px; }
+  .nav-item:hover { background: var(--bg-muted); color: var(--text); }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  .nav-num { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); width: 20px; flex-shrink: 0; }
+  .nav-item.active .nav-num { color: var(--accent); }
+  .main { margin-left: var(--sidebar-w); flex: 1; padding: 28px 36px 80px; max-width: 1180px; min-width: 0; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .page-header { margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .page-eyebrow { font-size: 11.5px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+  .page-desc { font-size: 14px; color: var(--text-secondary); margin-top: 6px; max-width: 78ch; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .kpi { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .kpi-label { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
+  .kpi-val { font-size: 22px; font-weight: 700; color: var(--text); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+  .card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
+  .card-head { padding: 12px 16px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 13.5px; }
+  .card-body { padding: 16px 18px; }
+  .card-body p { margin-bottom: 10px; color: var(--text-secondary); }
+  .card-body ul { margin: 8px 0 10px 20px; color: var(--text-secondary); }
+  .card-body li { margin-bottom: 5px; }
+  .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .b-accent { background: var(--accent-soft); color: var(--accent-text); }
+  .b-green { background: var(--green-soft); color: var(--green); }
+  .b-amber { background: var(--amber-soft); color: var(--amber); }
+  .b-blue { background: var(--blue-soft); color: var(--blue); }
+  .b-purple { background: var(--purple-soft); color: var(--purple); }
+  .b-red { background: var(--red-soft); color: var(--red); }
+  code { font-family: var(--font-mono); font-size: 12px; background: var(--code-bg); border: 1px solid var(--code-border); padding: 1px 5px; border-radius: 4px; color: var(--text); }
+  .diagram-box { border: 1px solid var(--border); border-radius: 8px; background: var(--bg-subtle); padding: 14px; margin: 12px 0 18px; }
+  .diagram-hint { font-size: 11.5px; color: var(--text-muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .diagram-svg { width: 100%; height: auto; display: block; }
+  [data-theme="dark"] .diagram-box { background: #0f172a; border-color: #334155; }
+  .svg-node { cursor: pointer; }
+  .svg-node:hover rect { stroke: var(--accent); stroke-width: 2.2; }
+  .node-inspector { margin-top: 10px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; color: var(--text-secondary); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+  .filter-input, .filter-select { height: 34px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12.5px; }
+  .filter-input { min-width: 240px; flex: 1; max-width: 380px; }
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin: 10px 0 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { background: var(--bg-subtle); text-align: left; padding: 9px 12px; font-weight: 600; color: var(--text-secondary); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-secondary); }
+  tr:last-child td { border-bottom: none; }
+  .api-card { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; background: var(--bg); overflow: hidden; }
+  .api-card-head { width: 100%; background: var(--bg-subtle); border: none; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; text-align: left; color: var(--text); font-size: 13px; }
+  .api-card-head:hover { background: var(--bg-muted); }
+  .api-card-body { display: none; padding: 14px 16px; border-top: 1px solid var(--border); }
+  .api-card.open .api-card-body { display: block; }
+  .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 11px 14px; border-radius: 0 6px 6px 0; margin: 10px 0 14px; font-size: 13px; color: var(--text); }
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .sidebar.mobile-open { display: block; width: 260px; box-shadow: var(--shadow-md); }
+    .main { margin-left: 0; padding: 20px 16px 70px; }
+    .brand-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <button class="btn" id="mobileNavBtn" style="display:none" onclick="document.getElementById('sidebar').classList.toggle('mobile-open')">Menu</button>
+    <div class="brand-mark">DB</div>
+    <span>CodeGuru Database Architecture</span>
+    <span class="brand-sub">PostgreSQL + Migrations + Triggers</span>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon">&#128269;</span>
+    <input type="text" id="globalSearch" class="search-input" placeholder="Search tables, columns, triggers, domains..." autocomplete="off">
+    <span class="search-kbd">/</span>
+    <div id="searchResults" class="search-results"></div>
+  </div>
+
+  <div class="topbar-actions">
+    <div style="display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden">
+      <a class="btn" href="code_guru.html" style="border:none;border-radius:0;font-weight:600">App Architecture</a>
+      <a class="btn" href="codeguru_db.html" style="border:none;border-left:1px solid var(--border);border-radius:0;background:var(--accent);color:#fff;font-weight:600">Database &amp; ER</a>
+    </div>
+    <button class="btn" id="themeBtn" onclick="toggleTheme()">Dark Mode</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="sidebar" id="sidebar">
+    <div class="nav-group-label">Overview &amp; Migrations</div>
+    <button class="nav-item active" data-tab="db-overview"><span class="nav-num">01</span><span>DB Overview &amp; Boot</span></button>
+    <button class="nav-item" data-tab="db-explorer"><span class="nav-num">02</span><span>All Tables Explorer</span></button>
+
+    <div class="nav-group-label">Schema Domains &amp; ER</div>
+    <button class="nav-item" data-tab="db-identity"><span class="nav-num">03</span><span>Identity &amp; Onboarding</span></button>
+    <button class="nav-item" data-tab="db-curriculum"><span class="nav-num">04</span><span>Curriculum &amp; AI Courses</span></button>
+    <button class="nav-item" data-tab="db-batch"><span class="nav-num">05</span><span>Batch Tasks &amp; Quizzes</span></button>
+    <button class="nav-item" data-tab="db-meet"><span class="nav-num">06</span><span>Meet, Attendance &amp; Recordings</span></button>
+    <button class="nav-item" data-tab="db-tools"><span class="nav-num">07</span><span>Resumes, Notifications &amp; Legacy</span></button>
+
+    <div class="nav-group-label">Connected Docs</div>
+    <a class="nav-item" href="code_guru.html" style="text-decoration:none"><span class="nav-num">&larr;</span><span>App Architecture</span></a>
+  </nav>
+
+  <main class="main">
+    <!-- TAB 1: OVERVIEW -->
+    <section class="tab-panel active" id="db-overview">
+      <div class="page-header">
+        <div class="page-eyebrow">01 / Database Architecture</div>
+        <h1 class="page-title">PostgreSQL Overview, Boot Sequence &amp; Isolation</h1>
+        <p class="page-desc">How CodeGuru stores all application data in a single PostgreSQL database (Neon), safely runs startup migrations without downtime, and keeps Batch Tasks 100% isolated from the legacy Evaluation Center.</p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Database Engine</div><div class="kpi-val">PostgreSQL</div><div class="kpi-sub">Neon Serverless + pg Pool</div></div>
+        <div class="kpi"><div class="kpi-label">Batch Tasks Schema</div><div class="kpi-val">28 Tables</div><div class="kpi-sub">001_batch_tasks.sql</div></div>
+        <div class="kpi"><div class="kpi-label">Meet &amp; Recordings</div><div class="kpi-val">11 Tables</div><div class="kpi-sub">pg.js + recordingAccessSchema</div></div>
+        <div class="kpi"><div class="kpi-label">AI Curriculum &amp; Tools</div><div class="kpi-val">10 Tables</div><div class="kpi-sub">AI Courses, Resumes, Alerts</div></div>
+        <div class="kpi"><div class="kpi-label">Trigger Sync</div><div class="kpi-val">8 Triggers</div><div class="kpi-sub">Auto Drive Access Queue</div></div>
+      </div>
+
+      <div class="callout">
+        <strong>Plain-English Summary:</strong> All data lives in one PostgreSQL database. When the backend starts (<code>async-lms/backend/index.js</code>), it loads <code>config/pg.js</code>, acquires a PostgreSQL advisory lock (<code>738491</code>) so two servers never clash, applies base schema updates, installs Google Meet/Drive triggers (<code>recordingAccessSchema.js</code>), and runs versioned SQL migrations (<code>migrationRunner.js</code> &rarr; <code>001_batch_tasks.sql</code>) tracked in <code>schema_migrations</code>.
+      </div>
+
+      <div class="diagram-box">
+        <div class="diagram-hint"><span>Startup Schema &amp; Migration Flow — Click any stage to inspect</span><span>SVG Diagram</span></div>
+        <svg class="diagram-svg" viewBox="0 0 920 210" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>
+          <line x1="165" y1="95" x2="215" y2="95" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="385" y1="95" x2="435" y2="95" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="605" y1="95" x2="655" y2="95" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="825" y1="95" x2="860" y2="95" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr)"/>
+
+          <g class="svg-node" onclick="inspectDbNode('boot','pool')"><rect x="15" y="55" width="150" height="80" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.4"/><text x="90" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="#1e1b4b">1. PG Pool Boot</text><text x="90" y="101" text-anchor="middle" font-size="10.5" fill="#4338ca">config/pg.js</text><text x="90" y="117" text-anchor="middle" font-size="10" fill="#6366f1">Advisory Lock 738491</text></g>
+
+          <g class="svg-node" onclick="inspectDbNode('boot','base')"><rect x="215" y="55" width="170" height="80" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="300" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">2. Base &amp; Idempotent DDL</text><text x="300" y="101" text-anchor="middle" font-size="10.5" fill="#047857">OTP, AI Courses, Meet</text><text x="300" y="117" text-anchor="middle" font-size="10" fill="#059669">Resumes &amp; Enrollment</text></g>
+
+          <g class="svg-node" onclick="inspectDbNode('boot','triggers')"><rect x="435" y="55" width="170" height="80" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/><text x="520" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">3. Recording Triggers</text><text x="520" y="101" text-anchor="middle" font-size="10.5" fill="#b45309">recordingAccessSchema.js</text><text x="520" y="117" text-anchor="middle" font-size="10" fill="#d97706">8 Audience Sync Triggers</text></g>
+
+          <g class="svg-node" onclick="inspectDbNode('boot','migrations')"><rect x="655" y="55" width="170" height="80" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/><text x="740" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">4. SQL Migrations</text><text x="740" y="101" text-anchor="middle" font-size="10.5" fill="#1d4ed8">migrationRunner.js</text><text x="740" y="117" text-anchor="middle" font-size="10" fill="#2563eb">001_batch_tasks.sql</text></g>
+
+          <g class="svg-node" onclick="inspectDbNode('boot','ready')"><rect x="860" y="65" width="50" height="60" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/><text x="885" y="99" text-anchor="middle" font-size="11" font-weight="700" fill="#4c1d95">Live</text></g>
+        </svg>
+        <div class="node-inspector" id="ins-boot">Click any step above to see what runs in PostgreSQL during server startup.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Why Batch Tasks Uses Isolated Tables</span><span class="badge b-green">100% Isolated</span></div>
+        <div class="card-body">
+          <p>Previously, curriculum assignments and college assignments shared <code>college_assignments</code>, <code>evaluations</code>, and <code>evaluation_results</code>. To prevent breaking curriculum grading while supporting Group Projects, Hackathons, Weekly Tasks, and Classroom Quizzes, <code>001_batch_tasks.sql</code> created a completely separate family of tables (<code>batch_tasks</code>, <code>batch_task_submissions</code>, <code>batch_task_evaluation_results</code>, etc.) in the same database, referencing only shared core entities (<code>users</code>, <code>colleges</code>, <code>subjects</code>, <code>topics</code>).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ALL TABLES EXPLORER -->
+    <section class="tab-panel" id="db-explorer">
+      <div class="page-header">
+        <div class="page-eyebrow">02 / Complete Schema Reference</div>
+        <h1 class="page-title">All Database Tables Explorer</h1>
+        <p class="page-desc">Search and filter every PostgreSQL table across Identity, Curriculum, AI Courses, Batch Tasks, Classroom Quizzes, Google Meet, Recordings, Resumes, and Legacy Evaluations.</p>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="dbSearchInput" class="filter-input" placeholder="Filter by table name, column, or purpose..." oninput="renderAllTables()">
+        <select id="dbDomainSelect" class="filter-select" onchange="renderAllTables()">
+          <option value="">All Domains</option>
+          <option value="Identity">Identity &amp; Onboarding</option>
+          <option value="Curriculum">Curriculum &amp; AI Courses</option>
+          <option value="Batch Tasks">Batch Tasks &amp; Quizzes</option>
+          <option value="Meet &amp; Attendance">Meet, Attendance &amp; Recordings</option>
+          <option value="Legacy Evaluations">Legacy Assignments &amp; Evaluations</option>
+          <option value="Student Tools">Resumes, Notifications &amp; System</option>
+        </select>
+      </div>
+      <div id="allTablesContainer"></div>
+    </section>
+
+    <!-- TAB 3: IDENTITY & ONBOARDING -->
+    <section class="tab-panel" id="db-identity">
+      <div class="page-header">
+        <div class="page-eyebrow">03 / Domain ER Diagram</div>
+        <h1 class="page-title">Identity, Colleges, Auth &amp; Enrollment Requests</h1>
+        <p class="page-desc">How users, roles, colleges, OTP verification codes, facilitator assignments, and course enrollment requests connect.</p>
+      </div>
+
+      <div class="diagram-box">
+        <div class="diagram-hint"><span>Identity &amp; Enrollment Entity Relationships</span><span>ER Flow</span></div>
+        <svg class="diagram-svg" viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>
+          <line x1="180" y1="75" x2="250" y2="75" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <line x1="180" y1="100" x2="250" y2="185" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <line x1="420" y1="75" x2="500" y2="75" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <line x1="420" y1="185" x2="500" y2="185" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <line x1="670" y1="75" x2="730" y2="130" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+          <g class="svg-node"><rect x="20" y="40" width="160" height="75" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.4"/><text x="100" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#1e1b4b">users &amp; roles</text><text x="100" y="86" text-anchor="middle" font-size="10" fill="#4338ca">PK: id, google_id, deleted_at</text><text x="100" y="102" text-anchor="middle" font-size="10" fill="#6366f1">token_version, onboarding_step</text></g>
+          <g class="svg-node"><rect x="20" y="155" width="160" height="65" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/><text x="100" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">otp_codes</text><text x="100" y="200" text-anchor="middle" font-size="10" fill="#b45309">SHA-256 otp_hash, purpose</text></g>
+          <g class="svg-node"><rect x="250" y="40" width="170" height="75" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="335" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">student_profiles</text><text x="335" y="86" text-anchor="middle" font-size="10" fill="#047857">user_id &rarr; college_id</text><text x="335" y="102" text-anchor="middle" font-size="10" fill="#059669">expected_graduation_year</text></g>
+          <g class="svg-node"><rect x="250" y="155" width="170" height="75" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/><text x="335" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">facilitator_colleges</text><text x="335" y="200" text-anchor="middle" font-size="10" fill="#1d4ed8">&amp; facilitator_subjects</text><text x="335" y="216" text-anchor="middle" font-size="10" fill="#2563eb">Soft-delete scope mapping</text></g>
+          <g class="svg-node"><rect x="500" y="40" width="170" height="75" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.4"/><text x="585" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">colleges</text><text x="585" y="86" text-anchor="middle" font-size="10" fill="#475569">short_code, deleted_at</text><text x="585" y="102" text-anchor="middle" font-size="10" fill="#64748b">30-day recycle purge</text></g>
+          <g class="svg-node"><rect x="500" y="155" width="170" height="75" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/><text x="585" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">enrollment_requests</text><text x="585" y="200" text-anchor="middle" font-size="10" fill="#6d28d9">pending | approved | rejected</text><text x="585" y="216" text-anchor="middle" font-size="10" fill="#7c3aed">1 pending per (user, subject)</text></g>
+          <g class="svg-node"><rect x="730" y="95" width="170" height="75" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="815" y="123" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">user_subjects</text><text x="815" y="141" text-anchor="middle" font-size="10" fill="#047857">Enrolled courses</text><text x="815" y="157" text-anchor="middle" font-size="10" fill="#059669">Monotonic progress_percent</text></g>
+        </svg>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Plain-English Explanation</span></div>
+        <div class="card-body">
+          <ul>
+            <li><strong>Soft Delete &amp; Active Uniqueness:</strong> Deleted users and colleges keep their historical submissions intact via <code>deleted_at</code>. Partial unique indexes (<code>WHERE deleted_at IS NULL</code>) allow re-registering an email or college short code after deletion, while a daily cron purges records older than 30 days.</li>
+            <li><strong>JWT Revocation:</strong> Changing or resetting a password increments <code>users.token_version</code>, immediately invalidating old tokens without a Redis session store.</li>
+            <li><strong>Enrollment Cooldown:</strong> <code>enrollment_requests</code> uses a partial unique index to block duplicate pending requests, and backend logic enforces a 24-hour cooldown after rejection.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CURRICULUM & AI COURSES -->
+    <section class="tab-panel" id="db-curriculum">
+      <div class="page-header">
+        <div class="page-eyebrow">04 / Domain ER Diagram</div>
+        <h1 class="page-title">Curriculum Hierarchy &amp; AI Curriculum Builder</h1>
+        <p class="page-desc">How draft AI-generated courses flow through modules, topics, lessons, reviews, and YouTube curation before publishing into the live student curriculum tables.</p>
+      </div>
+
+      <div class="diagram-box">
+        <div class="diagram-hint"><span>AI Draft Tree &rarr; Publish &rarr; Live Curriculum Tree</span><span>ER Flow</span></div>
+        <svg class="diagram-svg" viewBox="0 0 920 250" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>
+          <line x1="175" y1="70" x2="225" y2="70" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr3)"/>
+          <line x1="385" y1="70" x2="435" y2="70" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr3)"/>
+          <line x1="595" y1="70" x2="645" y2="70" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr3)"/>
+          <line x1="175" y1="180" x2="225" y2="180" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr3)"/>
+          <line x1="385" y1="180" x2="435" y2="180" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr3)"/>
+          <line x1="595" y1="180" x2="645" y2="180" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr3)"/>
+          <line x1="100" y1="105" x2="100" y2="145" stroke="#059669" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arr3)"/>
+
+          <g class="svg-node"><rect x="20" y="35" width="155" height="70" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/><text x="97" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">ai_courses</text><text x="97" y="81" text-anchor="middle" font-size="10" fill="#6d28d9">draft / in_review / published</text></g>
+          <g class="svg-node"><rect x="225" y="35" width="160" height="70" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/><text x="305" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">ai_course_modules</text><text x="305" y="81" text-anchor="middle" font-size="10" fill="#6d28d9">capstone_project JSONB</text></g>
+          <g class="svg-node"><rect x="435" y="35" width="160" height="70" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/><text x="515" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">ai_course_topics</text><text x="515" y="81" text-anchor="middle" font-size="10" fill="#6d28d9">assignment &amp; quiz JSONB</text></g>
+          <g class="svg-node"><rect x="645" y="35" width="175" height="70" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/><text x="732" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">ai_course_lessons</text><text x="732" y="81" text-anchor="middle" font-size="10" fill="#6d28d9">video_url, exercise_data</text></g>
+
+          <g class="svg-node"><rect x="20" y="145" width="155" height="70" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="97" y="173" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">subjects</text><text x="97" y="191" text-anchor="middle" font-size="10" fill="#047857">Live Student Course</text></g>
+          <g class="svg-node"><rect x="225" y="145" width="160" height="70" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="305" y="173" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">topics &amp; projects</text><text x="305" y="191" text-anchor="middle" font-size="10" fill="#047857">Modules &amp; Capstones</text></g>
+          <g class="svg-node"><rect x="435" y="145" width="160" height="70" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="515" y="173" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">units &amp; assignments</text><text x="515" y="191" text-anchor="middle" font-size="10" fill="#047857">Quizzes &amp; Unit Tasks</text></g>
+          <g class="svg-node"><rect x="645" y="145" width="175" height="70" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="732" y="173" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">subtopics &amp; exercises</text><text x="732" y="191" text-anchor="middle" font-size="10" fill="#047857">lesson_content + Progress</text></g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- TAB 5: BATCH TASKS & QUIZZES -->
+    <section class="tab-panel" id="db-batch">
+      <div class="page-header">
+        <div class="page-eyebrow">05 / Isolated Batch Tasks Schema (001_batch_tasks.sql)</div>
+        <h1 class="page-title">Batch Tasks, Groups, Submissions, Quizzes &amp; Outbox</h1>
+        <p class="page-desc">28 dedicated tables providing immutable submission versions, GiST-enforced group membership safety, randomized quiz sessions, isolated evaluation runs, and transactional outbox scheduling.</p>
+      </div>
+
+      <div class="diagram-box">
+        <div class="diagram-hint"><span>Batch Tasks Entity Flow — From Task Definition to Published Result</span><span>ER Flow</span></div>
+        <svg class="diagram-svg" viewBox="0 0 960 310" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>
+          <line x1="185" y1="70" x2="245" y2="70" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr4)"/>
+          <line x1="185" y1="85" x2="245" y2="165" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr4)"/>
+          <line x1="185" y1="100" x2="245" y2="255" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr4)"/>
+          <line x1="455" y1="70" x2="505" y2="70" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr4)"/>
+          <line x1="455" y1="165" x2="505" y2="165" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr4)"/>
+          <line x1="455" y1="255" x2="505" y2="255" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr4)"/>
+          <line x1="715" y1="165" x2="755" y2="165" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr4)"/>
+
+          <g class="svg-node"><rect x="20" y="35" width="165" height="80" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.4"/><text x="102" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#1e1b4b">batch_tasks</text><text x="102" y="81" text-anchor="middle" font-size="9.5" fill="#4338ca">5 types, rubric, test_cases</text><text x="102" y="97" text-anchor="middle" font-size="9.5" fill="#6366f1">draft/scheduled/live/closed</text></g>
+          <g class="svg-node"><rect x="245" y="30" width="210" height="75" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="350" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">Targeting &amp; Groups</text><text x="350" y="76" text-anchor="middle" font-size="9.2" fill="#047857">task_college_targets, task_participants</text><text x="350" y="92" text-anchor="middle" font-size="9.2" fill="#059669">task_groups + task_group_members</text></g>
+          <g class="svg-node"><rect x="505" y="30" width="210" height="75" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/><text x="610" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">Problem Statements</text><text x="610" y="76" text-anchor="middle" font-size="9.2" fill="#b45309">task_problem_statements</text><text x="610" y="92" text-anchor="middle" font-size="9.2" fill="#d97706">group/student statement_map</text></g>
+
+          <g class="svg-node"><rect x="245" y="125" width="210" height="75" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/><text x="350" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Submissions &amp; Versions</text><text x="350" y="171" text-anchor="middle" font-size="9.2" fill="#1d4ed8">batch_task_submissions</text><text x="350" y="187" text-anchor="middle" font-size="9.2" fill="#2563eb">submission_versions (immutable)</text></g>
+          <g class="svg-node"><rect x="505" y="125" width="210" height="75" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/><text x="610" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Artifacts &amp; Eval Runs</text><text x="610" y="171" text-anchor="middle" font-size="9.2" fill="#1d4ed8">submission_artifacts</text><text x="610" y="187" text-anchor="middle" font-size="9.2" fill="#2563eb">batch_task_evaluation_runs</text></g>
+          <g class="svg-node"><rect x="755" y="125" width="190" height="75" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="850" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">Results &amp; Judges</text><text x="850" y="171" text-anchor="middle" font-size="9.2" fill="#047857">batch_task_evaluation_results</text><text x="850" y="187" text-anchor="middle" font-size="9.2" fill="#059669">task_judges &amp; published_snapshot</text></g>
+
+          <g class="svg-node"><rect x="245" y="220" width="210" height="70" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/><text x="350" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">Classroom Quizzes</text><text x="350" y="266" text-anchor="middle" font-size="9.2" fill="#6d28d9">questions, sessions, answer_keys</text></g>
+          <g class="svg-node"><rect x="505" y="220" width="210" height="70" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.4"/><text x="610" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">Outbox &amp; Audit</text><text x="610" y="266" text-anchor="middle" font-size="9.2" fill="#b91c1c">task_outbox_events, task_status_events</text></g>
+        </svg>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Key Database Safety Guarantees</span></div>
+        <div class="card-body">
+          <ul>
+            <li><strong>No Overlapping Targets:</strong> Trigger <code>trg_tct_no_overlap</code> prevents assigning both "All Years (<code>NULL</code>)" and a specific graduation year to the same college on the same task.</li>
+            <li><strong>GiST Group Integrity:</strong> <code>task_group_members</code> uses a PostgreSQL <code>btree_gist</code> exclusion constraint so a student cannot be active in two groups at the same time, and deferrable triggers guarantee a group's <code>leader_id</code> is always an active member.</li>
+            <li><strong>Immutable Submissions:</strong> <code>trg_immutable_submission_versions</code> and <code>trg_immutable_submission_artifacts</code> block <code>UPDATE</code> or <code>DELETE</code> on submitted versions so grading evidence can never be tampered with.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: MEET, ATTENDANCE & RECORDINGS -->
+    <section class="tab-panel" id="db-meet">
+      <div class="page-header">
+        <div class="page-eyebrow">06 / Live Classes &amp; Drive Permissions</div>
+        <h1 class="page-title">Google Meet, Attendance &amp; Trigger-Driven Recordings</h1>
+        <p class="page-desc">How scheduled classes, student Google identities, single-use join tickets, attendance calculations, and automatic Google Drive recording permissions work together.</p>
+      </div>
+
+      <div class="diagram-box">
+        <div class="diagram-hint"><span>Class Lifecycle &amp; 8-Trigger Recording Access Sync</span><span>ER Flow</span></div>
+        <svg class="diagram-svg" viewBox="0 0 920 240" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="arr5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>
+          <line x1="170" y1="65" x2="225" y2="65" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr5)"/>
+          <line x1="395" y1="65" x2="450" y2="65" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr5)"/>
+          <line x1="620" y1="65" x2="675" y2="65" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr5)"/>
+          <line x1="170" y1="165" x2="225" y2="165" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr5)"/>
+          <line x1="395" y1="165" x2="450" y2="165" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr5)"/>
+          <line x1="620" y1="165" x2="675" y2="165" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr5)"/>
+
+          <g class="svg-node"><rect x="20" y="30" width="150" height="70" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.4"/><text x="95" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#1e1b4b">classes</text><text x="95" y="76" text-anchor="middle" font-size="10" fill="#4338ca">meet_uri, calendar_id</text></g>
+          <g class="svg-node"><rect x="225" y="30" width="170" height="70" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="310" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">class_students</text><text x="310" y="76" text-anchor="middle" font-size="10" fill="#047857">Eligible roster snapshot</text></g>
+          <g class="svg-node"><rect x="450" y="30" width="170" height="70" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/><text x="535" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">class_access_tickets</text><text x="535" y="76" text-anchor="middle" font-size="10" fill="#b45309">5-min SHA-256 join tickets</text></g>
+          <g class="svg-node"><rect x="675" y="30" width="190" height="70" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/><text x="770" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">meet_sessions &amp; attendance</text><text x="770" y="76" text-anchor="middle" font-size="10" fill="#1d4ed8">Attended mins &amp; % status</text></g>
+
+          <g class="svg-node"><rect x="20" y="130" width="150" height="70" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.4"/><text x="95" y="158" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">meet_jobs</text><text x="95" y="176" text-anchor="middle" font-size="10" fill="#6d28d9">BullMQ async job ledger</text></g>
+          <g class="svg-node"><rect x="225" y="130" width="170" height="70" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.4"/><text x="310" y="158" text-anchor="middle" font-size="12" font-weight="700" fill="#7f1d1d">google_identities</text><text x="310" y="176" text-anchor="middle" font-size="10" fill="#b91c1c">student &amp; facilitator meet_id</text></g>
+          <g class="svg-node"><rect x="450" y="130" width="170" height="70" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/><text x="535" y="158" text-anchor="middle" font-size="12" font-weight="700" fill="#064e3b">class_recordings</text><text x="535" y="176" text-anchor="middle" font-size="10" fill="#047857">drive_file_id + check_at</text></g>
+          <g class="svg-node"><rect x="675" y="130" width="190" height="70" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/><text x="770" y="158" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">recording_permissions</text><text x="770" y="176" text-anchor="middle" font-size="10" fill="#1d4ed8">Drive ACLs per google_email</text></g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- TAB 7: RESUMES, NOTIFICATIONS & LEGACY -->
+    <section class="tab-panel" id="db-tools">
+      <div class="page-header">
+        <div class="page-eyebrow">07 / Student Tools &amp; Legacy Tables</div>
+        <h1 class="page-title">Resumes, Notifications &amp; Legacy Evaluation Center</h1>
+        <p class="page-desc">How student resumes (with optimistic concurrency and recycle bin), real-time notifications, and legacy Evaluation Center tables are stored.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Student Resumes (<code>student_resumes</code>)</span><span class="badge b-purple">Optimistic Concurrency</span></div>
+        <div class="card-body">
+          <p>Each student can own multiple resumes stored as JSONB in <code>document</code>. A partial unique index <code>uq_student_resumes_primary</code> ensures at most one active resume is marked <code>is_primary = TRUE</code>. Every save increments <code>version</code> and checks <code>expectedVersion</code> to prevent overwriting concurrent tabs. Soft-deleted resumes get <code>deleted_at</code> set so they appear in the Recycle Bin until restored or permanently destroyed.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Notifications (<code>notifications</code>)</span><span class="badge b-blue">Socket.io + DB</span></div>
+        <div class="card-body">
+          <p>Stores per-user alerts (<code>type</code>, <code>title</code>, <code>body</code>, <code>link</code>, <code>is_read</code>, <code>is_deleted</code>). Indexed by <code>(user_id, is_read)</code> for fast unread badge counts on the bell icon.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Legacy Evaluation Center Tables</span><span class="badge b-amber">Kept Separate</span></div>
+        <div class="card-body">
+          <p><code>college_assignments</code>, <code>college_assignment_submissions</code>, <code>assignment_submissions</code>, <code>project_submissions</code>, <code>evaluations</code>, and <code>evaluation_results</code> power the legacy Evaluation Center and curriculum grading. They remain untouched and isolated from Batch Tasks.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// Theme
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  document.getElementById('themeBtn').textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+}
+
+// Tab switching
+function openTab(tabId) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId)?.classList.add('active');
+  document.querySelector(`.nav-item[data-tab="${tabId}"]`)?.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.addEventListener('click', () => openTab(btn.dataset.tab));
+});
+if (window.innerWidth <= 900) document.getElementById('mobileNavBtn').style.display = 'inline-flex';
+
+// Node inspector
+const BOOT_INFO = {
+  pool: '<strong>1. PG Pool Boot (<code>config/pg.js</code>):</strong> Connects to Neon PostgreSQL via <code>DATABASE_URL</code> and acquires advisory lock <code>738491</code> so concurrent server instances wait cleanly.',
+  base: '<strong>2. Base &amp; Idempotent DDL:</strong> Runs <code>CREATE TABLE IF NOT EXISTS</code> and <code>ALTER TABLE ... ADD COLUMN IF NOT EXISTS</code> for OTPs, AI Curriculum, Meet/Classes, Enrollment Requests, Notifications, and Student Resumes.',
+  triggers: '<strong>3. Recording Access Triggers (<code>recordingAccessSchema.js</code>):</strong> Installs 8 PostgreSQL triggers across <code>users</code>, <code>colleges</code>, <code>classes</code>, <code>class_students</code>, <code>user_subjects</code>, <code>student_profiles</code>, and Google identity tables to automatically queue Drive permission syncs.',
+  migrations: '<strong>4. Versioned SQL Migrations (<code>migrationRunner.js</code>):</strong> Tracks applied SQL files in <code>schema_migrations</code> and executes <code>001_batch_tasks.sql</code> (all 28 isolated Batch Task &amp; Quiz tables).',
+  ready: '<strong>Live:</strong> Once migrations finish, the advisory lock releases and Express + Socket.io + BullMQ workers begin accepting requests.'
+};
+function inspectDbNode(group, key) {
+  const el = document.getElementById('ins-' + group);
+  if (el && BOOT_INFO[key]) el.innerHTML = BOOT_INFO[key];
+}
+
+// Complete Table Inventory
+const TABLES = [
+  { name: 'users', domain: 'Identity', pk: 'id (UUID)', fk: 'role_id -> roles.id, deleted_by -> users.id', desc: 'All platform accounts (student, facilitator, admin, curriculum_developer), Google SSO ID, token_version for JWT revocation, and soft-delete fields.' },
+  { name: 'roles', domain: 'Identity', pk: 'id (UUID)', fk: '—', desc: 'Role lookup table (student, facilitator, admin, curriculum_developer).' },
+  { name: 'colleges', domain: 'Identity', pk: 'id (UUID)', fk: 'deleted_by -> users.id', desc: 'Registered partner colleges with active unique short_code and 30-day soft-delete recycle support.' },
+  { name: 'student_profiles', domain: 'Identity', pk: 'id (UUID)', fk: 'user_id -> users.id, college_id -> colleges.id', desc: 'Student academic details: college, degree, academic year, expected_graduation_year (batch).' },
+  { name: 'facilitator_colleges', domain: 'Identity', pk: 'id (UUID)', fk: 'facilitator_id -> users.id, college_id -> colleges.id', desc: 'Maps which colleges each facilitator is assigned to manage.' },
+  { name: 'facilitator_subjects', domain: 'Identity', pk: 'id (UUID)', fk: 'facilitator_id -> users.id, subject_id -> subjects.id', desc: 'Maps which courses/subjects each facilitator teaches (soft-deletable).' },
+  { name: 'otp_codes', domain: 'Identity', pk: 'id (UUID)', fk: '—', desc: 'Hashed (SHA-256) 6-digit OTPs and short-lived exchange tokens for email verification, password reset, and Google OAuth.' },
+  { name: 'enrollment_requests', domain: 'Identity', pk: 'id (UUID)', fk: 'user_id -> users.id, subject_id -> subjects.id, reviewed_by -> users.id', desc: 'Student requests to enroll in additional courses (1 pending per user+subject, 24h rejection cooldown).' },
+
+  { name: 'subjects / topics / units / subtopics', domain: 'Curriculum', pk: 'id (UUID)', fk: 'Hierarchical FKs', desc: 'Live published course tree: Course (subject) -> Module (topic) -> Topic (unit) -> Lesson (subtopic) + lesson_content.' },
+  { name: 'user_subjects / user_lesson_progress / user_subtopic_progress', domain: 'Curriculum', pk: 'UUID / Composite', fk: 'user_id, subject_id, lesson_id, subtopic_id', desc: 'Student course enrollments, monotonic progress_percent, and lesson/subtopic completion tracking.' },
+  { name: 'ai_courses', domain: 'Curriculum', pk: 'id (UUID)', fk: 'created_by, reviewed_by -> users.id; subject_id -> subjects.id', desc: 'AI Curriculum Builder master course draft with workflow status (draft, in_review, changes_requested, approved, published).' },
+  { name: 'ai_course_modules / topics / lessons', domain: 'Curriculum', pk: 'id (UUID)', fk: 'course_id -> module_id -> topic_id', desc: 'Draft hierarchy for AI-generated lessons, YouTube video URLs, exercises, quizzes, assignments, and module capstones.' },
+  { name: 'ai_course_reviews', domain: 'Curriculum', pk: 'id (UUID)', fk: 'course_id -> ai_courses.id, reviewer_id -> users.id', desc: 'Audit trail of admin review decisions and revision feedback.' },
+  { name: 'channel_whitelist / video_pipeline_logs', domain: 'Curriculum', pk: 'id (UUID)', fk: 'added_by -> users.id / lesson_id -> ai_course_lessons.id', desc: 'Trusted YouTube channels and automated video selection/fallback logs.' },
+
+  { name: 'batch_tasks', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'subject_id -> subjects.id, topic_id -> topics.id, created_by -> users.id', desc: 'Master definitions for all 5 Batch Task types (assignment, project, weekly_task, hackathon, quiz), schedules, rubrics, and test cases.' },
+  { name: 'task_college_targets', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id -> batch_tasks.id, college_id -> colleges.id', desc: 'Target college & graduation year cohorts (trigger prevents overlapping NULL and specific year for the same college).' },
+  { name: 'task_participants', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id, student_id, college_id', desc: 'Materialized eligible student roster for each batch task.' },
+  { name: 'task_attempts', domain: 'Batch Tasks', pk: 'id (UUID)', fk: '(student_id, task_id) -> task_participants', desc: 'Personal timed attempt windows for Weekly Tasks and timed assignments.' },
+  { name: 'task_groups & task_group_members', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id, group_id, student_id', desc: 'Group Project / Hackathon teams with GiST exclusion preventing overlapping memberships and triggers validating group leaders.' },
+  { name: 'task_problem_statements', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id -> batch_tasks.id', desc: 'Per-problem instructions, max_score, evaluator_type, rubric_json, and test_cases_json.' },
+  { name: 'task_group_statement_map & task_student_statement_map', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id, group_id/student_id, statement_id', desc: 'Assigns specific problem statements to groups or individual students.' },
+  { name: 'batch_task_submissions', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id, student_id/group_id, attempt_id, current_version_id', desc: 'Tracks current submission status and latest immutable version pointer per student or group.' },
+  { name: 'submission_versions', domain: 'Batch Tasks', pk: 'id (UUID)', fk: '(submission_id, task_id) -> batch_task_submissions', desc: 'Immutable (UPDATE/DELETE blocked) versioned submission snapshots (v1, v2...) with team roster snapshot & idempotency key.' },
+  { name: 'submission_artifacts & submission_artifact_validations', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'version_id -> submission_versions.id', desc: 'Immutable files/links (GitHub, deployed URL, ZIP, etc.) and URL permission guard validation status.' },
+  { name: 'task_quiz_questions', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id -> batch_tasks.id', desc: 'Master MCQ questions, options_json, correct_option_id, and marks for Classroom Quizzes.' },
+  { name: 'task_quiz_sessions / session_questions / answer_keys / participants', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id, session_id, question_id, student_id', desc: 'Live quiz session snapshots, frozen answer keys, and participant join state.' },
+  { name: 'task_quiz_attempts & task_quiz_attempt_answers', domain: 'Batch Tasks', pk: 'id (UUID)', fk: '(session_id, student_id), attempt_id', desc: 'Per-student randomized question/option order, saved answers, and instant auto-graded scores.' },
+  { name: 'batch_task_evaluations & batch_task_evaluation_runs', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id, evaluation_id, submission_version_id', desc: 'Tracks evaluation batches and individual BullMQ job runs (job_id, status, raw_score, feedback).' },
+  { name: 'task_judges & task_judge_evaluations', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id, judge_id, submission_version_id', desc: 'Supports hybrid/manual judge scoring alongside automated evaluators.' },
+  { name: 'batch_task_evaluation_results', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id, submission_id, submission_version_id, latest_run_id', desc: 'Final aggregated score, feedback, failure_reason, and published_snapshot visible to students.' },
+  { name: 'task_outbox_events & task_status_events', domain: 'Batch Tasks', pk: 'id (UUID)', fk: 'task_id -> batch_tasks.id', desc: 'Transactional outbox for scheduled activate/close jobs (with lease recovery) + immutable status transition audit log.' },
+
+  { name: 'student_google_identities & facilitator_google_identities', domain: 'Meet & Attendance', pk: 'id / facilitator_id', fk: 'student_id / facilitator_id -> users.id', desc: 'Verified Google accounts (meet_user_id, google_email) used to match Meet attendance and grant Drive recording access.' },
+  { name: 'classes', domain: 'Meet & Attendance', pk: 'id (UUID)', fk: 'subject_id, facilitator_id, target_college_id', desc: 'Scheduled live classes with Meet space URI, Calendar event ID, attendance threshold %, and recording audience snapshot.' },
+  { name: 'class_students', domain: 'Meet & Attendance', pk: '(class_id, student_id)', fk: 'class_id, student_id, source_subject_id', desc: 'Eligible student roster for each class (triggers recording access sync on change).' },
+  { name: 'class_access_tickets & class_access_events', domain: 'Meet & Attendance', pk: 'id (UUID)', fk: 'class_id, student_id', desc: 'Single-use 5-minute SHA-256 join tickets and audit trail for entering a live Google Meet.' },
+  { name: 'meet_sessions', domain: 'Meet & Attendance', pk: 'id (UUID)', fk: 'class_id, matched_student_id', desc: 'Raw join/leave timestamps synced from Google Meet API and matched to students.' },
+  { name: 'attendance', domain: 'Meet & Attendance', pk: 'id (UUID)', fk: 'class_id, student_id', desc: 'Computed attended_minutes, attendance_percentage, and present/absent status.' },
+  { name: 'meet_jobs', domain: 'Meet & Attendance', pk: 'id (UUID)', fk: 'class_id -> classes.id', desc: 'Durable job state for BullMQ meet-worker operations (create/end Meet, sync sessions/recordings/calendar).' },
+  { name: 'class_recordings & class_recording_permissions', domain: 'Meet & Attendance', pk: 'id (UUID) / Composite', fk: 'class_id, recording_id', desc: 'Discovered Google Drive recording files and per-student Drive reader ACLs maintained by DB triggers + worker sweep.' },
+
+  { name: 'college_assignments & college_assignment_submissions', domain: 'Legacy Evaluations', pk: 'id (UUID)', fk: 'college_id, created_by, topic_id / assignment_id, student_id', desc: 'Legacy college assignment definitions and student submissions (kept in DB; college entries hidden in Evaluation Center).' },
+  { name: 'assignment_submissions / project_submissions / quiz_attempts / exercise_submissions', domain: 'Legacy Evaluations', pk: 'id (UUID)', fk: 'user_id, assignment_id/project_id/quiz_id/exercise_id', desc: 'Curriculum-level submissions and practice attempts.' },
+  { name: 'evaluations & evaluation_results', domain: 'Legacy Evaluations', pk: 'id (UUID)', fk: 'assignment_id / project_id / evaluation_id', desc: 'Legacy Evaluation Center runs and published student feedback.' },
+
+  { name: 'student_resumes', domain: 'Student Tools', pk: 'id (UUID)', fk: 'user_id -> users.id', desc: 'JSONB resume documents with optimistic version concurrency, 1 primary per user, and soft-delete recycle bin.' },
+  { name: 'notifications', domain: 'Student Tools', pk: 'id (UUID)', fk: 'user_id -> users.id', desc: 'In-app notifications pushed via Socket.io and listed in the header bell.' },
+  { name: 'schema_migrations', domain: 'Student Tools', pk: 'id (SERIAL)', fk: '—', desc: 'Records applied SQL migration filenames (e.g. 001_batch_tasks.sql).' }
+];
+
+function renderAllTables() {
+  const q = (document.getElementById('dbSearchInput')?.value || '').toLowerCase().trim();
+  const dom = document.getElementById('dbDomainSelect')?.value || '';
+  const el = document.getElementById('allTablesContainer');
+  if (!el) return;
+  const list = TABLES.filter(t => (!dom || t.domain === dom) && (!q || (t.name + ' ' + t.domain + ' ' + t.fk + ' ' + t.desc).toLowerCase().includes(q)));
+  el.innerHTML = list.map(t => `
+    <div class="api-card">
+      <button class="api-card-head" onclick="this.parentElement.classList.toggle('open')">
+        <span><code>${t.name}</code> <span class="badge b-accent" style="margin-left:6px">${t.domain}</span></span>
+        <span style="font-size:11.5px;color:var(--text-muted)">PK: ${t.pk}</span>
+      </button>
+      <div class="api-card-body">
+        <p style="margin-bottom:6px;color:var(--text-secondary)">${t.desc}</p>
+        <p style="font-size:12px;color:var(--text-muted)"><strong>Foreign Keys / Relations:</strong> <code>${t.fk}</code></p>
+      </div>
+    </div>
+  `).join('') || '<p style="color:var(--text-muted)">No matching tables found.</p>';
+}
+renderAllTables();
+
+// Global Search
+const searchInput = document.getElementById('globalSearch');
+const searchResults = document.getElementById('searchResults');
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase().trim();
+  if (!q) { searchResults.classList.remove('open'); return; }
+  const matches = TABLES.filter(t => (t.name + ' ' + t.domain + ' ' + t.desc).toLowerCase().includes(q)).slice(0, 8);
+  if (!matches.length) { searchResults.classList.remove('open'); return; }
+  searchResults.innerHTML = matches.map(m => `
+    <div class="sr-item" onclick="openTab('db-explorer');document.getElementById('dbSearchInput').value='${m.name.split(' ')[0]}';renderAllTables();searchResults.classList.remove('open');">
+      <div class="sr-title">${m.name}</div>
+      <div class="sr-meta">${m.domain} — ${m.desc.slice(0, 80)}...</div>
+    </div>
+  `).join('');
+  searchResults.classList.add('open');
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement !== searchInput && document.activeElement.tagName !== 'INPUT') {
+    e.preventDefault(); searchInput.focus();
+  }
+  if (e.key === 'Escape') searchResults.classList.remove('open');
+});
+</script>
+</body>
+</html>
